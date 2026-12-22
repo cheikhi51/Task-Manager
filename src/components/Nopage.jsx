@@ -1,10 +1,14 @@
-function  Nopage() {
-    return (
-        <div className="no-page-section">
-            <h2 className="no-page-title">404 - Page Not Found</h2>
-            <p className="no-page-message">Sorry, the page you are looking for does not exist.</p>
-                <a href="/" className="no-page-link">Go back to Home</a>
-        </div>
-    )
+import { Link } from "react-router-dom";
+
+function Nopage() {
+  return (
+    <main className="no-page">
+      <div className="hero-bars" aria-hidden="true"><i /><i /><i /></div>
+      <h1>Page not found</h1>
+      <p>Sorry, the page you are looking for does not exist.</p>
+      <Link to="/" className="btn btn-light btn-lg">Go back to home</Link>
+    </main>
+  );
 }
+
 export default Nopage;

@@ -1,14 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { GoEye } from "react-icons/go";
-import { GoEyeClosed } from "react-icons/go";
-
-import api from "../api/axios"; 
+import api from "../api/axios";
+import AuthLayout from "./AuthLayout";
+import PasswordInput from "./PasswordInput";
 
 function Signup() {
   const navigate = useNavigate();
-  const [inputType1, setInputType1] = useState("password");
-  const [inputType2, setInputType2] = useState("password");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -39,114 +36,75 @@ function Signup() {
     setLoading(true);
 
     try {
-      const response = await api.post("/auth/register", {
+      await api.post("/auth/register", {
         name: formData.name,
         email: formData.email,
         password: formData.password,
       });
 
-      console.log("STATUS:", response.status);
-      console.log("DATA:", response.data);
 
       navigate("/login");
 
     } catch (err) {
       console.error("Registration error:", err);
-      console.error("Status:", err.response?.status);
-      console.error("Data:", err.response?.data);
-      console.error("Headers:", err.response?.headers);
 
-      setError(
-        err.response?.data?.message ||
-        err.response?.data ||
-        "Unable to create account"
-      );
+      const data = err.response?.data;
+      const message = data?.message || data;
+      setError(typeof message === "string" && message ? message : "Unable to create account");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="signup-container">
-      <div className="signup-card">
-        <h2>Create Account</h2>
-        <p className="subtitle">Start managing your projects efficiently!</p>
-
-        {error && <div className="error">{error}</div>}
-
-        <form onSubmit={handleSubmit}>
+    <AuthLayout title="Create your account" subtitle="Start managing your projects efficiently" error={error}>
+      <form className="form" onSubmit={handleSubmit}>
+        <label>
+          Full name
           <input
             type="text"
             name="name"
-            placeholder="Enter your Full name"
+            autoComplete="name"
             value={formData.name}
             onChange={handleChange}
             required
           />
-
+        </label>
+        <label>
+          Email address
           <input
             type="email"
             name="email"
-            placeholder="Enter your Email address"
+            autoComplete="email"
             value={formData.email}
             onChange={handleChange}
             required
           />
-
-          <div className="password-wrapper">
-                      <input
-                        type={inputType1}
-                        name="password"
-                        placeholder="Enter your Password"
-                        value={formData.password}
-                        onChange={handleChange}
-                        className="password-input"
-                        required
-                      />
-          
-                      <span
-                        type="button"
-                        onClick={() =>
-                          setInputType1(inputType1 === "password" ? "text" : "password")
-                        }
-                        className="show-password"
-                      >
-                        {inputType1 === "password" ? <GoEye /> : <GoEyeClosed />}
-                      </span>
-                    </div>
-
-                    <div className="password-wrapper">
-                                <input
-                                  type={inputType2}
-                                  name="confirmPassword"
-                                  placeholder="Confirm your password"
-                                  value={formData.confirmPassword}
-                                  onChange={handleChange}
-                                  className="password-input"
-                                  required
-                                />
-                    
-                                <span
-                                  type="button"
-                                  onClick={() =>
-                                    setInputType2(inputType2 === "password" ? "text" : "password")
-                                  }
-                                  className="show-password"
-                                >
-                                  {inputType2 === "password" ? <GoEye /> : <GoEyeClosed />}
-                                </span>
-                              </div>
-
-          <button type="submit" disabled={loading}>
-            {loading ? "Creating account..." : "Sign Up"}
-          </button>
-        </form>
-
-        <p className="login-link">
-          Already have an account? <Link to="/login">Login</Link>
-        </p>
-      </div>
-    </div>
+        </label>
+        <PasswordInput
+          label="Password"
+          id="password"
+          name="password"
+          autoComplete="new-password"
+          value={formData.password}
+          onChange={handleChange}
+        />
+        <PasswordInput
+          label="Confirm password"
+          id="confirmPassword"
+          name="confirmPassword"
+          autoComplete="new-password"
+          value={formData.confirmPassword}
+          onChange={handleChange}
+        />
+        <button type="submit" className="btn btn-primary btn-lg" disabled={loading}>
+          {loading ? "Creating account…" : "Sign up"}
+        </button>
+      </form>
+      <p className="auth-switch">
+        Already have an account? <Link to="/login">Log in</Link>
+      </p>
+    </AuthLayout>
   );
 }
 

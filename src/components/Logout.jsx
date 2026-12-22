@@ -1,36 +1,20 @@
-import { useNavigate } from 'react-router-dom';
-import { TbLogout } from "react-icons/tb";
-
+import ConfirmModal from "./ConfirmModal";
 
 function Logout({ setAuthToken, setShowLogout }) {
-    const navigate = useNavigate();
-    
-    const handleLogout = () => {
-        localStorage.removeItem('jwtToken');
-        setAuthToken(null);
-        navigate("/");
-    };
+  const handleLogout = () => {
+    localStorage.removeItem("jwtToken");
+    setAuthToken(null); // the dashboard route then redirects to /login
+  };
 
-    const handleCancelLogout = () => {
-        setShowLogout(false);
-    };
-
-    return (
-        <div className="logout-overlay">
-            <div className="logout-card">
-                <TbLogout className="logout-icon" />
-                <h2>Do you really want to log out?</h2>
-                <div className="logout-buttons">
-                    <button className="btn-logout" onClick={handleLogout}>
-                        Log Out
-                    </button>
-                    <button className="btn-cancel" onClick={handleCancelLogout}>
-                        Cancel
-                    </button>
-                </div>
-            </div>
-        </div>
-    );
+  return (
+    <ConfirmModal
+      title="Log out?"
+      text="You will need your email and password to come back."
+      action="Log out"
+      onConfirm={handleLogout}
+      onClose={() => setShowLogout(false)}
+    />
+  );
 }
 
 export default Logout;
