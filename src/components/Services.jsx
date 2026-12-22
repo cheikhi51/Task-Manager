@@ -1,48 +1,48 @@
+import { CalendarClock, ChartNoAxesColumn, Flag, FolderKanban } from "lucide-react";
+
+const SERVICES = [
+  {
+    icon: FolderKanban,
+    title: "Project management",
+    text: "Create and organize projects with a clear structure to keep your work on track from start to finish.",
+  },
+  {
+    icon: CalendarClock,
+    title: "Task tracking",
+    text: "Break projects into tasks, set deadlines, and see what is overdue, due today or coming up.",
+  },
+  {
+    icon: Flag,
+    title: "Priorities",
+    text: "Mark each task high, medium or low, so the important work stands out in the list.",
+  },
+  {
+    icon: ChartNoAxesColumn,
+    title: "Productivity insights",
+    text: "Stay focused with clear visibility into completed and pending tasks.",
+  },
+];
+
 function Services() {
   return (
-    <section className="services" id="services">
-      <div className="services-container">
-        <div className="services-header">
-          <h2>Our Services</h2>
-          <p>
-            Everything you need to manage projects and tasks efficiently in one
-            powerful platform.
-          </p>
-        </div>
-
-        <div className="services-grid">
-          <div className="service-card">
-            <h3>Project Management</h3>
-            <p>
-              Create and organize projects with a clear structure to keep your
-              work on track from start to finish.
-            </p>
-          </div>
-
-          <div className="service-card">
-            <h3>Task Tracking</h3>
-            <p>
-              Break projects into tasks, set deadlines, and track progress in
-              real time with ease.
-            </p>
-          </div>
-
-          <div className="service-card">
-            <h3>Collaboration</h3>
-            <p>
-              Work seamlessly with your team by sharing tasks, updates, and
-              progress in one centralized workspace.
-            </p>
-          </div>
-
-          <div className="service-card">
-            <h3>Productivity Insights</h3>
-            <p>
-              Monitor performance and stay focused with clear visibility into
-              completed and pending tasks.
-            </p>
-          </div>
-        </div>
+    <section className="section services" id="services">
+      <div className="wrap">
+        <h2>Our services</h2>
+        <p className="lead">
+          Everything you need to manage projects and tasks efficiently in one
+          powerful platform.
+        </p>
+        <ul className="service-list">
+          {SERVICES.map((service) => (
+            <li key={service.title}>
+              <span className="service-dot"><service.icon /></span>
+              <div className="service-bar">
+                <h3>{service.title}</h3>
+                <p>{service.text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

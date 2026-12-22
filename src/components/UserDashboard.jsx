@@ -1,419 +1,201 @@
-import React, { useState, useEffect } from 'react';
-import Logout from './Logout.jsx';
-import { TbLogout } from "react-icons/tb";
-import { MdDelete } from "react-icons/md";
-import api from '../api/axios';
+import { useEffect, useState } from "react";
+import { FolderPlus, LogOut, Plus } from "lucide-react";
+import api from "../api/axios";
+import ConfirmModal from "./ConfirmModal";
+import Logo from "./Logo";
+import Logout from "./Logout";
+import ProgressPill from "./ProgressPill";
+import ProjectModal from "./ProjectModal";
+import TaskList from "./TaskList";
+import TaskModal from "./TaskModal";
 
-const UserDashboard = ({setAuthToken}) => {
-  const [projects, setProjects] = useState([]);
-  const [selectedProject, setSelectedProject] = useState(null);
-  const [tasks, setTasks] = useState([]);
-  const [projectProgress, setProjectProgress] = useState(null);
-  const [showProjectModal, setShowProjectModal] = useState(false);
-  const [showTaskModal, setShowTaskModal] = useState(false);
-  const [error, setError] = useState('');
-  const [showLogout, setShowLogout] = useState(false);
+const UserDashboard = ({ setAuthToken }) => {
   const [currentUser, setCurrentUser] = useState(null);
+  const [projects, setProjects] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
+  // Tasks remember their project, so a slow reply never shows up under another one.
+  const [loaded, setLoaded] = useState({ projectId: null, tasks: [] });
+  const [error, setError] = useState("");
+  const [modal, setModal] = useState(null);
+  const [showLogout, setShowLogout] = useState(false);
 
-  const [projectForm, setProjectForm] = useState({
-    title: '',
-    description: ''
-  });
-  
-  const [taskForm, setTaskForm] = useState({
-    title: '',
-    description: '',
-    priority: 'MEDIUM',
-    dueDate: ''
-  });
-
-  
-
-
-  /* -------------------- EFFECTS -------------------- */
+  const project = projects?.find((p) => p.id === selectedId);
+  const tasks = loaded.projectId === selectedId ? loaded.tasks : null;
+  const closeModal = () => setModal(null);
 
   useEffect(() => {
-    fetchProjects();
-    fetchCurrentUser();
+    api
+      .get("/projects")
+      .then(({ data }) => {
+        setProjects(data);
+        setSelectedId(data[0]?.id ?? null);
+      })
+      .catch(() => {
+        setProjects([]);
+        setError("Your projects could not be loaded. Refresh the page, or log out and back in.");
+      });
+    api
+      .get("/auth/me")
+      .then(({ data }) => setCurrentUser(data))
+      .catch((err) => console.error("Error fetching user:", err));
   }, []);
 
   useEffect(() => {
-    if (selectedProject) {
-      fetchProjectTasks(selectedProject.id);
-      fetchProjectProgress(selectedProject.id);
-    }
-  }, [selectedProject]);
+    if (selectedId === null) return;
+    let current = true;
+    api
+      .get(`/projects/${selectedId}/tasks`)
+      .then(({ data }) => current && setLoaded({ projectId: selectedId, tasks: data }))
+      .catch(() => current && setError("The tasks for this project could not be loaded."));
+    return () => {
+      current = false;
+    };
+  }, [selectedId]);
 
-  /* -------------------- API CALLS -------------------- */
+  const updateTasks = (projectId, change) =>
+    setLoaded((prev) => (prev.projectId === projectId ? { ...prev, tasks: change(prev.tasks) } : prev));
 
-  const fetchProjects = async () => {
+  const selectProject = (id) => {
+    setError("");
+    setSelectedId(id);
+  };
+
+  const createProject = async (form) => {
+    const { data } = await api.post("/projects", form);
+    setProjects((prev) => [...prev, data]);
+    selectProject(data.id);
+    closeModal();
+  };
+
+  const createTask = async (form) => {
+    const { data } = await api.post(`/projects/${selectedId}/tasks`, form);
+    updateTasks(selectedId, (prev) => [...prev, data]);
+    closeModal();
+  };
+
+  const completeTask = async (task) => {
+    closeModal();
+    setError("");
     try {
-      const response = await api.get("/projects");
-      const data = response.data;
-
-      setProjects(data);
-      if (data.length > 0 && !selectedProject) {
-        setSelectedProject(data[0]);
-      }
-    } catch (err) {
-      setError("Failed to fetch projects");
+      await api.put(`/tasks/${task.id}/complete`);
+      updateTasks(selectedId, (prev) => prev.map((t) => (t.id === task.id ? { ...t, completed: true } : t)));
+    } catch {
+      setError(`“${task.title}” could not be marked as done. Please try again.`);
     }
   };
 
-  const fetchProjectTasks = async (projectId) => {
+  const deleteTask = async (task) => {
+    closeModal();
+    setError("");
     try {
-      const response = await api.get(`/projects/${projectId}/tasks`);
-      setTasks(response.data.map(t => ({ priority: "MEDIUM", ...t })));
-    } catch (err) {
-      console.error("Error fetching tasks:", err);
+      await api.delete(`/tasks/${task.id}`);
+      updateTasks(selectedId, (prev) => prev.filter((t) => t.id !== task.id));
+    } catch {
+      setError(`“${task.title}” could not be deleted. Please try again.`);
     }
   };
-
-  const fetchProjectProgress = async (projectId) => {
-    try {
-      const response = await api.get(`/projects/${projectId}/progress`);
-      setProjectProgress(response.data);
-    } catch (err) {
-      console.error("Error fetching progress:", err);
-    }
-  };
-
-  const fetchCurrentUser = async () => {
-    try {
-      const response = await api.get("/auth/me");
-      setCurrentUser(response.data);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  /* -------------------- ACTIONS -------------------- */
-
-  const handleCreateProject = async () => {
-    if (!projectForm.title || !projectForm.description) return;
-
-    try {
-      const response = await api.post("/projects", projectForm);
-      setProjects([...projects, response.data]);
-      setProjectForm({ title: "", description: "" });
-      setShowProjectModal(false);
-    } catch (err) {
-      setError("Error creating project");
-    }
-  };
-
-  const handleCreateTask = async () => {
-    if (!selectedProject || !taskForm.title || !taskForm.description) return;
-
-    try {
-      const response = await api.post(
-        `/projects/${selectedProject.id}/tasks`,
-        taskForm
-      );
-
-      setTasks([...tasks, response.data]);
-      setTaskForm({ title: "", description: "", priority: "MEDIUM", dueDate: "" });
-      setShowTaskModal(false);
-      fetchProjectProgress(selectedProject.id);
-    } catch (err) {
-      setError("Error creating task");
-    }
-  };
-
-  const handleCompleteTask = async (taskId) => {
-    try {
-      await api.put(`/tasks/${taskId}/complete`);
-      setTasks(tasks.map(task =>
-        task.id === taskId ? { ...task, completed: true } : task
-      ));
-      fetchProjectProgress(selectedProject.id);
-    } catch (err) {
-      setError("Error completing task");
-    }
-  };
-
-  const handleDeleteTask = async (taskId) => {
-    try {
-      await api.delete(`/tasks/${taskId}`);
-      setTasks(tasks.filter(task => task.id !== taskId));
-      fetchProjectProgress(selectedProject.id);
-    } catch (err) {
-      setError("Error deleting task");
-    }
-  };
-
-  
 
   return (
-    <div className="dashboard">
-      <header className="header">
-        <div className="header-content">
-          <h1>Hello , <span style={{color:"#16bde7ff"}}>{currentUser?.name || 'User'}</span></h1>
-          {showLogout &&
-            <Logout setAuthToken={setAuthToken} setShowLogout={setShowLogout} />
-          }
-          <button className="logout-button" onClick={() => setShowLogout(true)}><TbLogout color='red' /></button>
+    <div className="dash">
+      <aside className="dash-side">
+        <Logo />
+        <div className="dash-side-head">
+          <h2>Projects</h2>
+          <button type="button" className="icon-btn" onClick={() => setModal({ type: "project" })} aria-label="New project">
+            <FolderPlus />
+          </button>
         </div>
-      </header>
+        <nav className="project-list" aria-label="Projects">
+          {projects?.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-current={p.id === selectedId ? "true" : undefined}
+              onClick={() => selectProject(p.id)}
+            >
+              <i />
+              <span>{p.title}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="dash-user">
+          <span className="avatar" aria-hidden="true">{(currentUser?.name || "User").charAt(0).toUpperCase()}</span>
+          <span className="dash-user-name">{currentUser?.name || "User"}</span>
+          <button type="button" className="icon-btn" onClick={() => setShowLogout(true)} aria-label="Log out">
+            <LogOut />
+          </button>
+        </div>
+      </aside>
 
-      
+      <main className="dash-main">
+        {error && <div className="alert dash-alert" role="alert">{error}</div>}
 
-      <div className="container">
-        {error && (
-          <div className="error-alert">
-            {error}
-          </div>
-        )}
-
-        <div className="grid">
-          {/* Projects Sidebar */}
-          <div className="projects-sidebar">
-            <div className="card">
-              <div className="card-header">
-                <h2 className="card-title">Projects</h2>
-                <button onClick={() => setShowProjectModal(true)} className="icon-btn icon-btn-blue">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-                    <line x1="12" y1="11" x2="12" y2="17" />
-                    <line x1="9" y1="14" x2="15" y2="14" />
-                  </svg>
+        {project && (
+          <>
+            <header className="project-head">
+              <div className="project-head-row">
+                <div>
+                  <h1>{project.title}</h1>
+                  <p>{project.description}</p>
+                </div>
+                <button type="button" className="btn btn-light" disabled={!tasks} onClick={() => setModal({ type: "task" })}>
+                  <Plus />Add task
                 </button>
               </div>
-              <div className="projects-list">
-                {projects.map(project => (
-                  <button
-                    key={project.id}
-                    onClick={() => setSelectedProject(project)}
-                    className={`project-item ${selectedProject?.id === project.id ? 'active' : ''}`}
-                  >
-                    <h3 className="project-name">{project.title}</h3>
-                    <p className="project-description">{project.description}</p>
-                  </button>
-                ))}
-                {projects.length === 0 && (
-                  <div className="empty-state">
-                    <p>No projects yet</p>
-                    <p className="empty-state-subtitle">Create your first project to get started</p>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Main Content */}
-          <div className="main-content">
-            {selectedProject ? (
-              <>
-                {/* Project Header */}
-                <div className="card">
-                  <div className="project-header">
-                    <h2 className="project-title">{selectedProject.title}</h2>
-                    <p className="project-desc">{selectedProject.description}</p>
-                    
-                    {projectProgress && (
-                      <div className="progress-section">
-                        <div className="progress-info">
-                          <span className="progress-label">Progress</span>
-                          <span className="progress-count">
-                            {projectProgress.completedTasks} / {projectProgress.totalTasks} tasks
-                          </span>
-                        </div>
-                        <div className="progress-bar">
-                          <div
-                            className="progress-fill"
-                            style={{ width: `${projectProgress.progressPercentage}%` }}
-                          />
-                        </div>
-                        
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Tasks Section */}
-                <div className="card">
-                  <div className="card-header">
-                    <h3 className="card-title">Tasks</h3>
-                    <button onClick={() => setShowTaskModal(true)} className="btn btn-primary">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <line x1="12" y1="5" x2="12" y2="19" />
-                        <line x1="5" y1="12" x2="19" y2="12" />
-                      </svg>
-                      Add Task
-                    </button>
-                  </div>
-                  
-                  <div className="tasks-list">
-                    {tasks.map(task => (
-                      <div key={task.id} className="task-item">
-                        <button
-                          onClick={() => {
-                            if (!task.completed) {
-                              if (window.confirm('Are you sure you want to mark this task as completed?')) {
-                                handleCompleteTask(task.id);
-                              }
-                            }
-                          }}
-                          className="task-checkbox"
-                          disabled={task.completed}
-                        >
-                            {task.completed ? (
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="icon-completed">
-                              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                              <polyline points="22 4 12 14.01 9 11.01" />
-                            </svg>
-                          ) : (
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="icon-uncompleted">
-                              <circle cx="12" cy="12" r="10" />
-                            </svg>
-                          )}
-                        </button>
-                        
-                        <div className="task-content">
-                          <h4 className={`task-title ${task.completed ? 'completed' : ''}`}>
-                            {task.title}
-                          </h4>
-                          <p className="task-description">{task.description}</p>
-                          <div className="task-meta">
-                          
-                            {task.dueDate && (
-                              <span className="due-date">
-                                Due: {new Date(task.dueDate).toLocaleDateString()}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        
-                        <button className="delete-btn" onClick={() => {
-                          if (window.confirm('Are you sure you want to delete this task ?')) {
-                            handleDeleteTask(task.id);
-                          }
-                        }}>
-                          <MdDelete /> 
-                        </button>
-                      </div>
-                    ))}
-                    
-                    {tasks.length === 0 && (
-                      <div className="empty-state">
-                        <p>No tasks yet</p>
-                        <p className="empty-state-subtitle">Add your first task to get started</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="card empty-project">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="empty-icon">
-                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                </svg>
-                <h3 className="empty-title">No Project Selected</h3>
-                <p className="empty-subtitle">Select a project from the sidebar or create a new one</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Create Project Modal */}
-      {showProjectModal && (
-        <div className="modal-overlay">
-          <div className="modal">
-            <h2 className="modal-title">Create New Project</h2>
-            <div className="modal-body">
-              <div className="form-group">
-                <label className="form-label">Project Name *</label>
-                <input
-                  type="text"
-                  value={projectForm.title}
-                  onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })}
-                  className="form-input"
-                  placeholder="Enter project name"
+              <ProgressPill done={tasks?.filter((t) => t.completed).length ?? 0} total={tasks?.length ?? 0} />
+            </header>
+            <div className="dash-content">
+              {tasks ? (
+                <TaskList
+                  key={selectedId}
+                  tasks={tasks}
+                  onAdd={() => setModal({ type: "task" })}
+                  onComplete={(task) => setModal({ type: "complete", task })}
+                  onDelete={(task) => setModal({ type: "delete", task })}
                 />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Description *</label>
-                <textarea
-                  value={projectForm.description}
-                  onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })}
-                  className="form-textarea"
-                  rows="3"
-                  placeholder="Enter project description"
-                />
-              </div>
+              ) : (
+                !error && <div className="skeleton" role="status" aria-label="Loading tasks"><i /><i /><i /></div>
+              )}
             </div>
-            <div className="modal-footer">
-              <button onClick={() => setShowProjectModal(false)} className="btn btn-secondary">
-                Cancel
-              </button>
-              <button onClick={handleCreateProject} className="btn btn-primary">
-                Create Project
-              </button>
-            </div>
+          </>
+        )}
+
+        {!projects && <div className="dash-content skeleton" role="status" aria-label="Loading projects"><i /><i /><i /></div>}
+
+        {projects?.length === 0 && !error && (
+          <div className="empty">
+            <img src="/logo.svg" alt="" width="72" height="66" />
+            <h1>Start your first project</h1>
+            <p>A project holds the tasks for one goal. Give it a name and add tasks next.</p>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => setModal({ type: "project" })}>
+              <Plus />New project
+            </button>
           </div>
-        </div>
+        )}
+      </main>
+
+      {modal?.type === "project" && <ProjectModal onCreate={createProject} onClose={closeModal} />}
+      {modal?.type === "task" && <TaskModal onCreate={createTask} onClose={closeModal} />}
+      {modal?.type === "complete" && (
+        <ConfirmModal
+          title="Mark as done?"
+          text={`“${modal.task.title}” will move to Done. This can’t be reversed.`}
+          action="Mark as done"
+          onConfirm={() => completeTask(modal.task)}
+          onClose={closeModal}
+        />
       )}
-
-      {/* Create Task Modal */}
-      {showTaskModal && (
-        <div className="modal-overlay">
-          <div className="modal">
-            <h2 className="modal-title">Create New Task</h2>
-            <div className="modal-body">
-              <div className="form-group">
-                <label className="form-label">Task Title *</label>
-                <input
-                  type="text"
-                  value={taskForm.title}
-                  onChange={(e) => setTaskForm({ ...taskForm, title: e.target.value })}
-                  className="form-input"
-                  placeholder="Enter task title"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Description *</label>
-                <textarea
-                  value={taskForm.description}
-                  onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
-                  className="form-textarea"
-                  rows="3"
-                  placeholder="Enter task description"
-                />
-              </div>
-              <div className="form-group">
-                <label className="form-label">Priority</label>
-                <select
-                  value={taskForm.priority}
-                  onChange={(e) => setTaskForm({ ...taskForm, priority: e.target.value })}
-                  className="form-select"
-                >
-                  <option value="LOW">Low</option>
-                  <option value="MEDIUM">Medium</option>
-                  <option value="HIGH">High</option>
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="form-label">Due Date (optional)</label>
-                <input
-                  type="date"
-                  value={taskForm.dueDate}
-                  onChange={(e) => setTaskForm({ ...taskForm, dueDate: e.target.value })}
-                  className="form-input"
-                />
-              </div>
-            </div>
-            <div className="modal-footer">
-              <button onClick={() => setShowTaskModal(false)} className="btn btn-secondary">
-                Cancel
-              </button>
-              <button onClick={handleCreateTask} className="btn btn-primary">
-                Create Task
-              </button>
-            </div>
-          </div>
-        </div>
+      {modal?.type === "delete" && (
+        <ConfirmModal
+          title="Delete this task?"
+          text={`“${modal.task.title}” will be removed for good.`}
+          action="Delete task"
+          danger
+          onConfirm={() => deleteTask(modal.task)}
+          onClose={closeModal}
+        />
       )}
+      {showLogout && <Logout setAuthToken={setAuthToken} setShowLogout={setShowLogout} />}
     </div>
   );
 };

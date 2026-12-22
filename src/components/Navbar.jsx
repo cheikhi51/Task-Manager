@@ -1,56 +1,48 @@
-import { Link, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Menu, X } from "lucide-react";
+import Logo from "./Logo";
+
+const LINKS = ["Home", "About", "Services", "Contact"];
 
 const Navbar = () => {
+  const [open, setOpen] = useState(false);
   const authToken = localStorage.getItem("jwtToken");
-  const location = useLocation();
-
-  const isActive = (path) => location.pathname === path;
+  const close = () => setOpen(false);
 
   return (
-    <nav className="navbar">
-      {/* Logo */}
-      <div className="navbar-logo">
-        <img src="/task-manager-logo.png" style={{ height: "40px", width: "40px" }} alt="Task Manager Logo" />
-        <Link to="/">
-          <span className="logo-primary">Task</span>
-          <span className="logo-secondary">Manager</span>
-        </Link>
-      </div>
+    <header className="navbar">
+      <div className="wrap navbar-row">
+        <Link to="/" onClick={close}><Logo /></Link>
 
-      {/* Links */}
-      <ul className="navbar-links">
-        <li className={isActive("/") ? "active" : ""}>
-          <a href="#home">Home</a>
-        </li>
-        <li className={isActive("/about") ? "active" : ""}>
-          <a href="#about">About</a>
-        </li>
-        <li className={isActive("/services") ? "active" : ""}>
-          <a href="#services">Services</a>
-        </li>
-        <li className={isActive("/contact") ? "active" : ""}>
-          <a href="#contact">Contact</a>
-        </li>
-      </ul>
+        <button
+          type="button"
+          className="icon-btn navbar-toggle"
+          aria-expanded={open}
+          aria-controls="site-menu"
+          aria-label={open ? "Close menu" : "Open menu"}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? <X /> : <Menu />}
+        </button>
 
-      {/* Auth buttons */}
-      <div className="navbar-actions">
-        {authToken ? (
-          <Link to="/UserDashboard" className="btn-outline">
-            Dashboard
-          </Link>
-        ) : (
-          <>
-            <Link to="/login" className="btn-text">
-              Login
-            </Link>
-            <Link to="/signup" className="btn-primary">
-              Sign Up
-            </Link>
-          </>
-        )}
+        <nav id="site-menu" className={`navbar-menu ${open ? "open" : ""}`}>
+          {LINKS.map((name) => (
+            <a key={name} href={`#${name.toLowerCase()}`} className="navbar-link" onClick={close}>{name}</a>
+          ))}
+          <div className="navbar-actions">
+            {authToken ? (
+              <Link to="/UserDashboard" className="btn btn-light">Dashboard</Link>
+            ) : (
+              <>
+                <Link to="/login" className="btn btn-ghost">Log in</Link>
+                <Link to="/signup" className="btn btn-light">Sign up</Link>
+              </>
+            )}
+          </div>
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 };
 

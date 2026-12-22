@@ -1,44 +1,40 @@
+import { Mail, MapPin, Phone } from "lucide-react";
+
+const EMAIL = "support@taskmanager.com";
+
 function Contact() {
+  // There is no contact endpoint, so hand the message to the visitor's mail app.
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const form = new FormData(e.target);
+    const subject = encodeURIComponent(`Message from ${form.get("name")}`);
+    const body = encodeURIComponent(`${form.get("message")}\n\n${form.get("name")}\n${form.get("email")}`);
+    window.location.href = `mailto:${EMAIL}?subject=${subject}&body=${body}`;
+  };
+
   return (
-    <section className="contact" id="contact">
-      <div className="contact-container">
-        {/* Header */}
-        <div className="contact-header">
-          <h2>Contact Us</h2>
-          <p>
-            Have a question or suggestion? Don't hesitate to contact us,
-            our team will respond quickly.
+    <section className="section" id="contact">
+      <div className="wrap contact-row">
+        <div>
+          <h2>Contact us</h2>
+          <p className="lead">
+            Have a question or suggestion? Don’t hesitate to contact us, our
+            team will respond quickly.
           </p>
+          <ul className="contact-list">
+            <li><Mail /><a href={`mailto:${EMAIL}`}>{EMAIL}</a></li>
+            <li><Phone /><a href="tel:+212522504323">+212 5 22 50 43 23</a></li>
+            <li><MapPin />Rabat, Morocco</li>
+          </ul>
         </div>
 
-        {/* Content */}
-        <div className="contact-content">
-          {/* Info */}
-          <div className="contact-info">
-            <h3>Stay in touch</h3>
-            <p>
-              TaskManager is designed to help you organize your work and
-              improve your productivity. We are always happy to exchange
-              with you.
-            </p>
-
-            <ul>
-              <li><strong>Email :</strong> support@taskmanager.com</li>
-              <li><strong>Phone :</strong> +212 5 22 50 43 23</li>
-              <li><strong>Address :</strong> Rabat, Morocco</li>
-            </ul>
-          </div>
-
-          {/* Form */}
-          <form className="contact-form">
-            <input type="text" placeholder="Your name" required />
-            <input type="email" placeholder="Your email" required />
-            <textarea placeholder="Your message" rows="5" required></textarea>
-            <button type="submit" className="btn-primary">
-              Send the message
-            </button>
-          </form>
-        </div>
+        <form className="form" onSubmit={handleSubmit}>
+          <label>Your name<input type="text" name="name" autoComplete="name" required /></label>
+          <label>Your email<input type="email" name="email" autoComplete="email" required /></label>
+          <label>Your message<textarea name="message" rows="5" required /></label>
+          <button type="submit" className="btn btn-primary btn-lg">Send the message</button>
+          <p className="form-hint">This opens the message in your email app.</p>
+        </form>
       </div>
     </section>
   );
